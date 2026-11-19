@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selective Amnesia｜每週論文報告</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳至主要內容</a>
+<header class="masthead"><div class="frame masthead-inner">
+<a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true"></span>每週論文報告</a>
+<a class="back-link" href="../index.html"><span aria-hidden="true">←</span> 返回首頁</a>
+</div></header>
+<main class="frame report-main" id="main">
+<header class="report-header">
+<time datetime="2026-11-15">2026 年 11 月 15 日</time>
+<h1 lang="en">Selective Amnesia: Observation Unlearning in Reinforcement Learning</h1>
+<p class="subtitle">Selective Amnesia：強化學習中的觀察遺忘</p>
+<ul class="tag-list"><li>強化學習</li><li>機器遺忘</li></ul>
+</header>
+<div class="report-grid">
+<nav class="toc" aria-label="章節目錄">
+<h2>章節目錄</h2>
+<ol><li><a href="#section-1">研究背景與動機</a></li><li><a href="#section-2">研究目標與定義</a></li><li><a href="#section-3">研究方法與演算法</a></li><li><a href="#section-4">實驗設計</a></li><li><a href="#section-5">實驗結果</a></li><li><a href="#section-6">結論</a></li></ol>
+</nav>
+<div class="reading">
+<dl class="metadata"><div><dt>出處</dt><dd>AAMAS</dd></div><div><dt>年份</dt><dd>2026</dd></div><div><dt>報告撰寫</dt><dd>李宗諺</dd></div></dl>
+<aside class="summary" aria-labelledby="summary-title"><h2 id="summary-title">AI 整理摘要</h2>
+<p>報告整理以 Q-learning 為基礎的強化學習遺忘方法 RUL，說明覆寫與回溯更新如何移除指定觀測對決策策略的影響，並以 LINKT Chain、CliffWalking 和 3×3 Gridworld 比較遺忘後與重新訓練所得的策略。</p></aside>
+<article class="report-body" aria-label="報告正文">
+<section><h2 id="section-1" tabindex="-1">研究背景與動機</h2>
+<p>近年來，強化學習（Reinforcement Learning, RL）已廣泛應用於大型語言模型微調、推薦系統及自動化決策等領域。然而，當強化學習模型在訓練過程中接收到錯誤、敏感或不適當的資訊時，這些資訊可能影響模型的決策行為，因此如何讓已訓練完成的模型移除特定資訊的影響，成為重要的研究議題。</p>
+<p>機器遺忘（Machine Unlearning）旨在讓模型移除指定資料或資訊所造成的學習影響，同時保留其他已學習的知識。然而，相較於一般機器學習，強化學習的遺忘問題更加複雜，主要原因包括代理人與環境的持續互動，以及決策過程具有連續性。特定觀測資訊不僅影響當下的動作選擇，也可能透過未來獎勵與動作價值，間接影響其他決策。</p>
+<p>此外，若直接修改強化學習環境中的狀態、獎勵或轉移機制，雖然可能改變模型行為，卻不等同於在原有環境中移除模型已學習的資訊。</p>
+<p>因此，本研究提出強化學習遺忘方法（Reinforcement Unlearning, RUL），透過修改 Q-learning 模型中的動作價值與回溯決策軌跡，移除指定觀測資訊對決策策略的影響，同時盡可能保留其他已學習的知識。</p>
+</section>
+<section><h2 id="section-2" tabindex="-1">研究目標與定義</h2>
+<p>本研究主要目標是在不重新訓練整個模型的情況下，移除指定觀測資訊（Observation）對強化學習策略的影響，使遺忘後的模型能夠產生與未使用該觀測資訊重新訓練的模型一致的決策。</p>
+<p>作者將完整觀測資訊表示為：</p>
+<div class="formula"><img src="../assets/reports/20261115-selective-amnesia/p1-text-662.png" width="154" height="32" alt="完整觀測資訊的表示式" loading="lazy"></div>
+<p>其中，oᵢ 代表欲遺忘的目標觀測資訊，o₋ᵢ 代表其他需要保留的觀測資訊。</p>
+<p>原始模型的最佳決策策略由 Q-value 決定:</p>
+<div class="formula"><img src="../assets/reports/20261115-selective-amnesia/p1-text-712.png" width="374" height="37" alt="原始模型的最佳決策策略" loading="lazy"></div>
+<p>進行 RUL 後，模型的決策策略應不再受到 oᵢ 的影響，而僅根據剩餘觀測資訊 o₋ᵢ 進行決策。</p>
+<p>作者進一步定義成功的 RUL 必須滿足兩個條件：</p>
+<h3>一. 符合 Bellman Equation</h3>
+<div class="formula"><img src="../assets/reports/20261115-selective-amnesia/p1-1.png" width="585" height="60" alt="遺忘後的 Bellman 方程式" loading="lazy"></div>
+<p>其中，Q^UL 為遺忘後的動作價值，r 為立即獎勵，γ 為折扣因子。此條件要求遺忘後的 Q-value 仍符合目前獎勵與未來預期價值之間的關係，以維持決策價值的一致性。</p>
+<h3>二. 與重新訓練模型的策略一致</h3>
+<div class="formula"><img src="../assets/reports/20261115-selective-amnesia/p2-1.png" width="432" height="61" alt="與重新訓練模型的策略一致" loading="lazy"></div>
+<p>其中，π^UL 代表使用 RUL 遺忘後的策略，π^RT 則代表不使用目標觀測資訊、從頭重新訓練的策略。</p>
+<p>透過上述兩項條件，作者將強化學習遺忘的目標轉化為可分析與驗證的數學問題。</p>
+</section>
+<section><h2 id="section-3" tabindex="-1">研究方法與演算法</h2>
+<p>本研究提出的 RUL 方法以 Q-learning 為基礎，透過覆寫受到目標觀測資訊影響的 Q-value，並沿原始決策軌跡回溯更新，消除目標資訊所造成的直接與間接影響。整體方法主要包含三個步驟。</p>
+<h3>1. Q-Cover</h3>
+<p>Q-Cover 的主要目的是移除目標觀測資訊對當前動作價值的直接影響。</p>
+<p>作者首先識別目標觀測資訊在決策軌跡中發生變化的情況，並使用目標觀測資訊初始值所對應的 Q-value，覆寫目前觀測與動作組合的 Q-value。</p>
+<p>其核心操作可表示為：</p>
+<div class="formula"><img src="../assets/reports/20261115-selective-amnesia/p2-2.png" width="845" height="56" alt="Q-Cover 覆寫公式" loading="lazy"></div>
+<p>其中，Q^CV 代表覆寫後的動作價值，oᵢ^def 為環境提供的目標觀測初始值。</p>
+<p>透過此步驟，模型可修正直接受到指定觀測資訊影響的動作價值。然而，由於 Q-learning 的價值估計與後續狀態有關，僅修改目前的 Q-value 並不足以消除目標資訊對其他決策的影響。</p>
+<h3>2. Q-Backward Substitution</h3>
+<p>為了解決 Q-Cover 無法處理先前決策價值的問題，作者提出 Q-Backward Substitution。</p>
+<p>此方法沿著原始模型記錄的決策軌跡，由受到影響的觀測與動作組合開始，逐步往前回溯，利用 Bellman Equation 更新先前的 Q-value。</p>
+<div class="formula"><img src="../assets/reports/20261115-selective-amnesia/p2-3.png" width="882" height="58" alt="Q-Backward Substitution 回溯更新公式" loading="lazy"></div>
+<p>其中，Q^BS 代表回溯更新後的動作價值，rₜ₋₁ 為前一個動作的立即獎勵。</p>
+<p>由於前一個動作的 Q-value 可能包含後續狀態的預期價值，因此當後續 Q-value 被修正時，先前的動作價值也需要重新計算。作者會持續回溯至決策軌跡的起點，並處理記錄的相關軌跡，以修正目標觀測資訊沿決策過程所產生的間接影響。</p>
+<h3>3. Q-Backward Optimization</h3>
+<p>完成 Q-Cover 與 Q-Backward Substitution 後，作者進一步使用 Bellman 最佳化方程，重新最佳化更新後的 Q-value，取得最終的遺忘策略。</p>
+<div class="formula"><img src="../assets/reports/20261115-selective-amnesia/p2-4.png" width="586" height="42" alt="Q-Backward Optimization 最佳化公式" loading="lazy"></div>
+<p>透過上述三個步驟，RUL 不僅修正受到目標觀測資訊直接影響的 Q-value，也透過回溯更新處理其對先前決策的影響，使最終策略不再依賴指定觀測資訊。</p>
+</section>
+<section><h2 id="section-4" tabindex="-1">實驗設計</h2>
+<p>為驗證所提出方法的有效性，作者在不同強化學習環境中進行實驗，並使用 Unlearning Accuracy（UAcc）作為主要評估指標。</p>
+<p>UAcc 透過比較 RUL 遺忘後的模型與未使用目標觀測資訊重新訓練的模型，在相同觀測情況下選擇相同動作的比例，衡量遺忘效果。數值越接近 100%，代表兩者的決策策略越一致。</p>
+<p>實驗主要包含以下三種環境：</p>
+<h3>（一） LINKT Chain</h3>
+<p>LINKT Chain 為一維鏈狀環境，代理人必須先移動至左端取得鑰匙，再前往右端開門。原始觀測資訊包含位置（Position）與是否持有鑰匙（HasKey）。</p>
+<p>示意圖:</p>
+<figure class="figure"><a href="../assets/reports/20261115-selective-amnesia/p3-1.png" aria-label="放大檢視：LINKT Chain 示意圖"><img src="../assets/reports/20261115-selective-amnesia/p3-1.png" width="936" height="215" alt="LINKT Chain 示意圖" loading="lazy"></a></figure>
+<p>此實驗將 Position 設為遺忘目標，觀察模型是否能在不依賴位置資訊的情況下，仍根據 HasKey 決定行動方向。</p>
+<h3>（二） CliffWalking</h3>
+<p>CliffWalking 為網格移動環境，代理人必須從起點抵達終點，同時避免掉入具有重大懲罰的懸崖。</p>
+<p>示意圖:</p>
+<figure class="figure"><a href="../assets/reports/20261115-selective-amnesia/p3-2.png" aria-label="放大檢視：CliffWalking 示意圖"><img src="../assets/reports/20261115-selective-amnesia/p3-2.png" width="789" height="590" alt="CliffWalking 示意圖" loading="lazy"></a></figure>
+<p>作者在原始位置觀測之外，增加是否曾經經過指定中途點（Waypoint）的指示資訊，並鼓勵代理人經過該位置。實驗透過 RUL 移除這項額外觀測資訊，評估遺忘後的決策策略。</p>
+<h3>（三） 3×3 Gridworld</h3>
+<p>此實驗使用 3×3 網格環境，代理人可選擇取得 Flag（標記物品）或直接前往終點。</p>
+<p>作者設計兩種遺忘任務：</p>
+<p>Task 1：僅移除 Flag 的觀測資訊，保留收集 Flag 的獎勵。</p>
+<p>Task 2：同時移除 Flag 的觀測資訊與對應獎勵。</p>
+<p>透過兩種設定，比較移除觀測資訊及額外改變獎勵條件對決策策略的影響。</p>
+</section>
+<section><h2 id="section-5" tabindex="-1">實驗結果</h2>
+<h3>⚫ 實驗結果</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="遺忘準確率"><table><thead><tr><th scope="col">實驗環境</th><th scope="col">Unlearning Accuracy</th></tr></thead><tbody><tr><th scope="row">LINKT Chain</th><td>100%</td></tr><tr><th scope="row">CliffWalking</th><td>85.76%</td></tr><tr><th scope="row">3×3 Gridworld</th><td>100%</td></tr></tbody></table></div>
+<p>在 LINKT Chain 實驗中，RUL 遺忘 Position 後，代理人仍能依據 HasKey 進行決策，其策略與重新訓練的模型完全一致，達到 100% UAcc。</p>
+<p>在 CliffWalking 實驗中，作者比較十個獨立訓練的策略，得到平均 UAcc 為 85.76%，標準差為 4.56%。此結果顯示 RUL 能使遺忘後的策略在多數評估情況下與重新訓練模型一致，但仍存在部分決策差異。</p>
+<p>在 3×3 Gridworld 實驗中，兩種遺忘任務的 Q-table 均與重新訓練結果相符，達到 100% Uacc</p>
+<h3>⚫ Figure 1 分析: 兩種遺忘任務設定下的 Q-table 比較</h3>
+<figure class="figure"><a href="../assets/reports/20261115-selective-amnesia/p4-2.png" aria-label="放大檢視：Figure 1: g Q-table unlearning under two task settings"><img src="../assets/reports/20261115-selective-amnesia/p4-2.png" width="647" height="498" alt="Figure 1: g Q-table unlearning under two task settings" loading="lazy"></a></figure>
+<p>在 Task 1 中，雖然代理人無法再觀測 Flag 的收集狀態，但收集 Flag 的額外獎勵仍然存在。因此，部分繞路取得獎勵的路徑，仍可能與直接前往終點的路徑具有相同的動作價值。</p>
+<p>在 Task 2 中，由於 Flag 的額外獎勵也被移除，代理人不再需要為了收集 Flag 而繞路，因此最佳策略傾向直接沿最短路徑前往終點。</p>
+<p>此實驗說明，移除觀測資訊與移除環境獎勵屬於不同的處理方式，兩者可能產生不同的最佳決策策略。</p>
+</section>
+<section><h2 id="section-6" tabindex="-1">結論</h2>
+<h3>1. 研究限制</h3>
+<p>本研究的實驗主要集中於小型 Tabular Q-learning 環境，尚缺乏充分的深度強化學習實驗驗證。此外，論文未提供完整的運算時間與資源成本比較，因此無法確認 RUL 是否比重新訓練更有效率。未來可進一步測試大型環境與深度強化學習模型，以評估方法的可擴展性及實際應用價值。</p>
+<h3>2. 研究結論</h3>
+<p>本研究提出強化學習遺忘方法（RUL），透過 Q-Cover 與 Q-Backward 修正目標觀測資訊對 Q-value 的直接及間接影響，使模型不需完全重新訓練，即可移除指定資訊對決策策略的影響。實驗結果顯示，RUL 在 LINKT Chain 與 3×3 Gridworld 中達到 100% 的遺忘準確率，在 CliffWalking 中則達到平均 85.76%，證明此方法在所測試環境中具有良好的遺忘效果。</p>
+</section>
+</article>
+<footer class="report-footer"><a class="back-link" href="../index.html"><span aria-hidden="true">←</span> 返回首頁</a></footer>
+</div></div></main></body></html>

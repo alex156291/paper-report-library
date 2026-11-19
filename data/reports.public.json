@@ -1,0 +1,39 @@
+[
+  {
+    "id": "20261120-vlm4ts",
+    "title": "Harnessing Vision-Language Models for Time Series Anomaly Detection",
+    "subtitle": "運用視覺語言模型進行時間序列異常偵測",
+    "date": "2026-11-20",
+    "short": "VLM4TS",
+    "tags": [
+      "時間序列",
+      "異常偵測",
+      "視覺語言模型"
+    ],
+    "page": "reports/20261120-vlm4ts.html"
+  },
+  {
+    "id": "20261115-edgeshard",
+    "title": "EdgeShard: Efficient LLM Inference via Collaborative Edge Computing",
+    "subtitle": "EdgeShard：透過協作式邊緣運算實現高效率的大型語言模型推論",
+    "date": "2026-11-15",
+    "short": "EdgeShard",
+    "tags": [
+      "大型語言模型",
+      "邊緣運算"
+    ],
+    "page": "reports/20261115-edgeshard.html"
+  },
+  {
+    "id": "20261115-selective-amnesia",
+    "title": "Selective Amnesia: Observation Unlearning in Reinforcement Learning",
+    "subtitle": "Selective Amnesia：強化學習中的觀察遺忘",
+    "date": "2026-11-15",
+    "short": "Selective Amnesia",
+    "tags": [
+      "強化學習",
+      "機器遺忘"
+    ],
+    "page": "reports/20261115-selective-amnesia.html"
+  }
+]

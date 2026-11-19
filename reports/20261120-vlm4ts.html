@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VLM4TS｜每週論文報告</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳至主要內容</a>
+<header class="masthead"><div class="frame masthead-inner">
+<a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true"></span>每週論文報告</a>
+<a class="back-link" href="../index.html"><span aria-hidden="true">←</span> 返回首頁</a>
+</div></header>
+<main class="frame report-main" id="main">
+<header class="report-header">
+<time datetime="2026-11-20">2026 年 11 月 20 日</time>
+<h1 lang="en">Harnessing Vision-Language Models for Time Series Anomaly Detection</h1>
+<p class="subtitle">運用視覺語言模型進行時間序列異常偵測</p>
+<ul class="tag-list"><li>時間序列</li><li>異常偵測</li><li>視覺語言模型</li></ul>
+</header>
+<div class="report-grid">
+<nav class="toc" aria-label="章節目錄">
+<h2>章節目錄</h2>
+<ol><li><a href="#section-1">概述</a></li><li><a href="#section-2">研究背景</a></li><li><a href="#section-3">相關工作</a></li><li><a href="#section-4">解決方案</a></li><li><a href="#section-5">實驗設計</a></li><li><a href="#section-6">結論</a></li></ol>
+</nav>
+<div class="reading">
+<dl class="metadata"><div><dt>出處</dt><dd>AAAI</dd></div><div><dt>年份</dt><dd>2026</dd></div><div><dt>報告撰寫</dt><dd>廖禹璇</dd></div><div><dt>Code</dt><dd>https://github.com/ZLHe0/VLM4TS</dd></div></dl>
+<aside class="summary" aria-labelledby="summary-title"><h2 id="summary-title">AI 整理摘要</h2>
+<p>ViT4TS 先從時間序列折線圖找出候選異常區間，VLM4TS 再根據完整序列確認或調整區間。報告比較這個流程在 11 個資料集上的偵測表現，也討論密集異常下的限制。</p></aside>
+<article class="report-body" aria-label="報告正文">
+<section><h2 tabindex="-1" id="section-1">概述</h2>
+<p>基於感測器的時間序列異常檢測 (TSAD)，以往的方法主要著重於在數值資料上訓練特定領域的模型，缺乏人類專家識別情境異常所需的視覺-時間理解能力。這篇提出一個基於VLM 的解決方案。近期研究表明，VLM 在視覺理解任務方面具有強大的能力，但直接應用於時間序列時，在準確性和效率方面均不足。</p>
+<p>該篇論文提出了一個兩階段解決方案，同時無須特定領域的數據微調：</p>
+<p>(1) ViT4TS，視覺篩選階段，利用二維時間序列表示來定位異常；</p>
+<p>(2) VLM4TS 是一個基於 VLM 的階段，針對 ViT4TS 提供的候選異常點進行檢測。</p>
+</section>
+<section><h2 tabindex="-1" id="section-2">研究背景</h2>
+<p>● 背景：時間序列異常偵測 (TSAD)，時間序列訊號通常展現出多樣化的時間尺度與動態行為。系統必須具備深度的時間理解能力，才能區分真正的異常與良性的波動 。</p>
+<p>例如：太空船遙測數據的突然上升，若在歷史紀錄中頻繁發生，可能只是良性波動；但若出現偏離既定趨勢的緩慢漂移，則極可能是異常。</p>
+<p>現有模型痛點：大多數現有模型建構在特定領域的假設之上，並僅使用數值資料進行訓練，這使得它們只能偵測表面層級的異常，缺乏人類專家所具備的豐富視覺與時間理解能力。</p>
+<p>VLM 應用於 TSAD ：會將原始時間序列渲染為帶有 X 軸刻度的折線圖，並提示模型返回異常區間 。</p>
+<p>● 挑戰：</p>
+<p>1. 短上下文：為了滿足 VLM 的輸入限制並保持刻度清晰，必須將長序列切割成許多小的滾動視窗。這會導致極高的 Token 成本與推論延遲，使得模型無法理解長距離的依賴關係。</p>
+<p>2. 長上下文：將長序列繪製為單一圖像雖可減少 Token 用量，但會大幅降低圖像解析度 。擁擠的 X 軸刻度會導致 VLM 無法精確定位異常邊界，且過量的視覺資訊會淹沒模型的注意力，導致錯失部分異常 。</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p2-1.png" aria-label="放大檢視：短上下文與長上下文比較圖"><img src="../assets/reports/20261120-vlm4ts/p2-1.png" width="973" height="297" alt="短上下文與長上下文比較圖" loading="lazy"></a></figure>
+<p>● 解決方法：</p>
+<p>提出Zero-short 下運作的兩階段框架，將異常偵測任務分解為「定位(Localization)」與「驗證 (Verification)」兩個階段</p>
+<p>1. 第一階段 (ViT4TS)： 作為視覺篩選階段，定位候選異常 。</p>
+<p>2. 第二階段 (VLM4TS)： 作為驗證階段，對 ViT4TS 提出的候選區間進行過濾與優化，以產生最終的偵測結果 。</p>
+</section>
+<section><h2 tabindex="-1" id="section-3">相關工作</h2>
+<p>1. 領域內時間序列異常偵測In-domain TSAD</p>
+<p>▸ 依賴統計學與基於距離的方法（如閾值偵測、ARIMA 殘差分析）。</p>
+<p>▸ 計算預測誤差或重建誤差來偵測異常、透過機率分佈來對正常行為進行建模。</p>
+<p>▸ 共同限制：依賴大量的訓練資料，且通常難以泛化。</p>
+<p>2. 基於基礎模型與 LLM 的異常偵測</p>
+<p>▸ TSAD：預訓練通用型的時間序列編碼器。</p>
+<p>✓ 限制：缺乏對「長距離時間上下文」進行理解。</p>
+<p>▸ LLMs：有研究嘗試直接在數值序列上提示 LLMs。</p>
+<p>✓ 限制：效果不佳同時產生高昂token運算成本。</p>
+<p>3. 基於視覺與 VLM 的異常偵測</p>
+<p>▸ 嘗試在小型的滾動視窗圖表上提示 VLM 以賦予異常分數 。</p>
+<p>✓ 限制：極高 Token 成本，無法捕捉長距離的上下文異常 。</p>
+</section>
+<section><h2 tabindex="-1" id="section-4">解決方案</h2>
+<p>Problem Formulation</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p3-1.png" aria-label="放大檢視：時間序列與異常區間的定義"><img src="../assets/reports/20261120-vlm4ts/p3-1.png" width="973" height="219" alt="時間序列與異常區間的定義" loading="lazy"></a></figure>
+<p>ViT4TS: Visual Times Series Anomaly Screening</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p3-2.png" aria-label="放大檢視：ViT4TS 視覺篩選流程"><img src="../assets/reports/20261120-vlm4ts/p3-2.png" width="973" height="272" alt="ViT4TS 視覺篩選流程" loading="lazy"></a></figure>
+<p>Time Series as Line Graphs：Convert 1-D time series into 2-D images 的折線圖並移除其餘標籤、標題。</p>
+<p>1. Rolling Windows and Image Creation：</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p3-3.png" aria-label="放大檢視：滾動視窗、多尺度特徵擷取與平均池化公式"><img src="../assets/reports/20261120-vlm4ts/p3-3.png" width="973" height="720" alt="滾動視窗、多尺度特徵擷取與平均池化公式" loading="lazy"></a></figure>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p4-1.png" aria-label="放大檢視：局部平均池化的座標與範圍"><img src="../assets/reports/20261120-vlm4ts/p4-1.png" width="973" height="109" alt="局部平均池化的座標與範圍" loading="lazy"></a></figure>
+<p>3. Cross-Patch Comparison：</p>
+<p>透過計算局部視覺特徵的罕見程度來尋找異常。</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p4-2.png" aria-label="放大檢視：跨視窗特徵比較與相異度聚合"><img src="../assets/reports/20261120-vlm4ts/p4-2.png" width="973" height="542" alt="跨視窗特徵比較與相異度聚合" loading="lazy"></a></figure>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p4-3.png" aria-label="放大檢視：異常分數與候選區間公式"><img src="../assets/reports/20261120-vlm4ts/p4-3.png" width="973" height="454" alt="異常分數與候選區間公式" loading="lazy"></a></figure>
+<p>VLM4TS: Anomaly Verification and Refinement</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p4-4.png" aria-label="放大檢視：VLM4TS 驗證流程"><img src="../assets/reports/20261120-vlm4ts/p4-4.png" width="973" height="210" alt="VLM4TS 驗證流程" loading="lazy"></a></figure>
+<p>● Visual Input：將整段時間序列繪製為一張標準的折線圖，包含完整 X,Y軸，因為第一階段已經標註endpoints，所以可以整張送入，避免切割影響長時間序列分析。</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p5-1.png" aria-label="放大檢視：文字提示與保留區間的條件"><img src="../assets/reports/20261120-vlm4ts/p5-1.png" width="973" height="112" alt="文字提示與保留區間的條件" loading="lazy"></a></figure>
+<p>keep [veried anomaly]</p>
+<p>2. 剔除委陽性。remove [rejected anomaly]</p>
+<p>3. 建議模型可以新增那些展現出明顯統計或視覺不規則性，但可能被 ViT4TS 遺漏的額外區間 。add [missed anomaly]</p>
+<p>4. 同時要求VLM 為每個判斷區間給予信心分數(1,2,3)，並輸出json：</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p5-2.png" aria-label="放大檢視：輸出的異常區間集合與信心分數"><img src="../assets/reports/20261120-vlm4ts/p5-2.png" width="973" height="112" alt="輸出的異常區間集合與信心分數" loading="lazy"></a></figure>
+<p>✓ 對每個決策的簡短自然語言解釋信心分數&gt;1留下來的集合即為最終的偵測與診斷結果 。</p>
+<p>實際輸出：</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p5-3.png" aria-label="放大檢視：模型實際輸出"><img src="../assets/reports/20261120-vlm4ts/p5-3.png" width="973" height="600" alt="模型實際輸出" loading="lazy"></a></figure>
+<p>VLM-Long：完全省略 ViT4TS 的視覺篩選階段，直接將包含完整序列的影像Prompt 給VLM。結果顯示，這種方法會導致其標記的異常邊界發生錯位。</p>
+<p>VLM-Short： 指的是在每一個小型的滾動視窗影像上分別提示 VLM（類似於 TAMA 基線模型）。結果顯示，由於其上下文視野過於狹窄，該方法產生了大量的偽陽性。</p>
+</section>
+<section><h2 tabindex="-1" id="section-5">實驗設計</h2>
+<p>1. Benchmark Datasets and Baseline Methods</p>
+<p>● Datasets：11個。其中包含天文感測器數據、生產網路流量等網路監控數據..</p>
+<p>● Baseline Methods：</p>
+<p>▸ 統計：ARIMA</p>
+<p>▸ Deep Learning：LSTM-DT、LSTM-AE、VAE 、TadGAN、AER、ATrans</p>
+<p>▸ 時間序列預測的基礎模型：UniTS、TimesFM</p>
+<p>▸ LLMs：基於提示的：SigLLM-PG (基於 GPT) 與 SigLLM-PM (基於 Mistral)，以及基於 LLM 預測的模型 SIGLLM-D。</p>
+<p>▸ VLMs：TAMA(基於滾動視窗進行 VLM 提示的基準方法)</p>
+<p>● Evaluation：</p>
+<p>▸ 產生連續異常分數：使用EWMA以平滑輸出。</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p6-1.png" aria-label="放大檢視：異常閾值的計算"><img src="../assets/reports/20261120-vlm4ts/p6-1.png" width="973" height="110" alt="異常閾值的計算" loading="lazy"></a></figure>
+<p>2. Performance Evaluation</p>
+<p>● Overall Detection Performance 最佳成績 9/11這證明了純視覺驅動的篩選結合 VLM 的理解能力，能夠超越最先進的時間序列專用模型，將時間序列轉換為影像進行分析，比純文字表示更能有效地偵測異常 。</p>
+<p>● Task-Specific Detection Performance</p>
+<p>▸ VLM4TS 在以上下文異常為主的真實世界資料集（例如 NAB 資料集）上表現最為出色。</p>
+<p>▸ 因為VLM4TS假設異常值稀少，所以高密度場景下採取了較保守的行為，他認為是正常波動，因此在異常值密集且人為地註入的資料集上表現較差。</p>
+<p>▸ 跟基於語言的baseline model 相比，VLM2TS表現最好，時間與token消耗較小，推論時間在高準確度下可接受。</p>
+<p>(VLM called by api, backbone is ViT-B/16)</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p7-1.png" aria-label="放大檢視：偵測成效比較表"><img src="../assets/reports/20261120-vlm4ts/p7-1.png" width="973" height="162" alt="偵測成效比較表" loading="lazy"></a></figure>
+<p>3. Ablation Study</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p7-2.png" aria-label="放大檢視：消融實驗比較表"><img src="../assets/reports/20261120-vlm4ts/p7-2.png" width="973" height="360" alt="消融實驗比較表" loading="lazy"></a></figure>
+<p>● Patch-level embedding：把grid of patch embeddings 換回用[CLS]的token作為整個視窗的代表特徵。</p>
+<p>▸ Patch可保留細粒度。</p>
+<p>● Cross-patch matching：滾動式比較i,j 窗個中的p,r，找差異最小(最相似)。</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p7-3.png" aria-label="放大檢視：相同位置的斑塊比較"><img src="../assets/reports/20261120-vlm4ts/p7-3.png" width="973" height="212" alt="相同位置的斑塊比較" loading="lazy"></a></figure>
+<p>▸ No column-wise comparison：允許視窗i 的p跟j 的r 比較，但搜尋範圍縮小至，這兩的patches 只能在同一列。在 2D 折線圖中，同一列 (Row) 代表著相同的數值大小 (振幅區間)，而不同的行 (Column) 代表不同的時間點。意味著模型允許特徵在時間軸上平移（提早或延後發生），但不允許特徵在數值高度上發生變化。如果訊號同時伴隨趨勢變化導致整體波形上下浮動或季節性偏移（導致特徵出現在不同高度），這種限制在同一列的比較就會失效。</p>
+<p>● Multi-scale embedding：移除平均池化的k，意指僅保留單一尺度的基礎斑塊特徵。多尺度嵌入有助於偵測「延長的上下文異常」，這類異常橫跨較長時間，無法被單一小尺度的斑塊層級特徵所捕捉</p>
+<p>● Visual screening / ViT4TS：徹底省略第一階段 (ViT4TS) 的局部異常提案步驟，直接將包含完整序列的全圖影像送入第二階段(VLM4TS) 進行偵測與判斷。若沒有事先標定候選區間，在密集異常的資料集上VLM 無法隔離多個真實的異常事件 。</p>
+<p>4. Backbone Scalability and Efficiency</p>
+<p>將預設backbone ViT-B/16換成，測量F1-max與推論時間(此階段的推論時間評估特別設定在純 CPU 環境)</p>
+<figure class="illustration"><a href="../assets/reports/20261120-vlm4ts/p8-1.png" aria-label="放大檢視：ViT-B/32 與預設斑塊大小的差異"><img src="../assets/reports/20261120-vlm4ts/p8-1.png" width="973" height="210" alt="ViT-B/32 與預設斑塊大小的差異" loading="lazy"></a></figure>
+<p>● ViT-H/14：增加模型的深度與隱藏層維度有改善模型在面對高波動性時間序列，但在CPU環境下推論時間太長25x。</p>
+</section>
+<section><h2 tabindex="-1" id="section-6">結論</h2>
+<p>目的：判斷時間序列訊號中的異常波動。</p>
+<p>問題：</p>
+<p>1.過往需要用in-domain的數據訓練。</p>
+<p>2.長序列切割成許多小的滾動視窗會導致無法理解長上下文。</p>
+<p>3.直接讓VLM 讀無法確定位。</p>
+<p>解法：</p>
+<p>✓ 提出兩階段框架：將感測數據一維的時間序列重新塑造為二維的視覺輸入形式，專門用於無監督時間序列異常偵測。</p>
+<p>✓ Zero-shot：直接使用Pre-train vision models+VLMs 進行推論，完全不需要進行任何特定領域內的資料微調或訓練。</p>
+<p>✓ 第一階段 (ViT4TS)： 作為視覺篩選器，應用了Multi-scale cross-patch comparisons 能夠在維持高解析度的條件下，生成準確的候選異常區間集合。</p>
+<p>✓ 第二階段 (VLM4TS)： 作為驗證機制，接收第一階段的候選異常區間後，透過具備長距離上下文的時間理解能力VLMs 以及 prompt 設計，進行交叉驗證與結果優化 。</p>
+</section>
+</article>
+<footer class="report-footer"><a class="back-link" href="../index.html"><span aria-hidden="true">←</span> 返回首頁</a></footer>
+</div></div></main></body></html>

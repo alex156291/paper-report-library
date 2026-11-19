@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EdgeShard｜每週論文報告</title>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳至主要內容</a>
+<header class="masthead"><div class="frame masthead-inner">
+<a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true"></span>每週論文報告</a>
+<a class="back-link" href="../index.html"><span aria-hidden="true">←</span> 返回首頁</a>
+</div></header>
+<main class="frame report-main" id="main">
+<header class="report-header">
+<time datetime="2026-11-15">2026 年 11 月 15 日</time>
+<h1 lang="en">EdgeShard: Efficient LLM Inference via Collaborative Edge Computing</h1>
+<p class="subtitle">EdgeShard：透過協作式邊緣運算實現高效率的大型語言模型推論</p>
+<ul class="tag-list"><li>大型語言模型</li><li>邊緣運算</li></ul>
+</header>
+<div class="report-grid">
+<nav class="toc" aria-label="章節目錄">
+<h2>章節目錄</h2>
+<ol><li><a href="#section-1">概述</a></li><li><a href="#section-2">研究背景與動機</a></li><li><a href="#section-3">研究目標</a></li><li><a href="#section-4">系統架構</a></li><li><a href="#section-5">研究方法與演算法</a></li><li><a href="#section-6">實驗設計</a></li><li><a href="#section-7">實驗結果與分析</a></li><li><a href="#section-8">結論</a></li></ol>
+</nav>
+<div class="reading">
+<dl class="metadata"><div><dt>出處</dt><dd>IEEE Internet of Things Journal</dd></div><div><dt>年份</dt><dd>2024</dd></div><div><dt>報告撰寫</dt><dd>李宗諺</dd></div></dl>
+<aside class="summary" aria-labelledby="summary-title"><h2 id="summary-title">AI 整理摘要</h2>
+<p>EdgeShard 將大型語言模型的各層部署至多台異質設備，透過動態規劃聯合選擇設備並分割模型。報告整理循序與管線平行推論的最佳化方法，以及頻寬、來源設備與執行策略對延遲和吞吐量的影響。</p></aside>
+<article class="report-body" aria-label="報告正文">
+<section><h2 id="section-1" tabindex="-1">概述</h2>
+<p>本研究提出 EdgeShard，一套運用協作式邊緣運算（Collaborative Edge Computing, CEC）實現大型語言模型分散式推論的框架。研究透過聯合設備選擇與模型分割，將大型語言模型的不同層部署於多台異質運算設備，使資源有限的邊緣設備能共同執行原本難以獨立負擔的大型語言模型，並以降低推論延遲及提升吞吐量為主要最佳化目標。</p>
+</section>
+<section><h2 id="section-2" tabindex="-1">研究背景與動機</h2>
+<h3>⚫ 大型語言模型的雲端部署問題</h3>
+<p>近年來，大型語言模型（Large Language Models, LLMs）在自然語言處理、內容生成及智慧決策等領域展現良好的應用能力。然而，由於 LLM 具有大量參數與高度計算需求，傳統部署方式大多依賴具有高效能 GPU 的雲端伺服器。</p>
+<p>作者指出，雲端部署主要面臨以下三項問題。</p>
+<p>一，推論延遲（Inference Latency）。 使用者必須將輸入資料傳送至遠端雲端伺服器，等待模型完成推論後才能接收回應。對於機器人控制、智慧導航等即時應用而言，過高的回應延遲可能影響系統效能。</p>
+<p>二，頻寬成本（Bandwidth Cost）。 在物聯網環境中，大量文字、影像、音訊與感測資料需要透過網路傳送至雲端，容易增加網路負載與頻寬消耗。</p>
+<p>三，隱私問題（Privacy Concerns）。 若使用者必須將醫療、金融或其他個人敏感資訊傳送至雲端，可能產生資料隱私與資訊安全風險。</p>
+<h3>⚫ 邊緣運算的資源限制</h3>
+<p>為改善雲端部署所帶來的問題，研究人員開始將大型語言模型部署至更接近資料來源的邊緣設備。</p>
+<p>邊緣運算（Edge Computing）能夠減少對遠端雲端的依賴，但邊緣設備通常受到運算能力與記憶體容量限制，難以直接執行大型語言模型。</p>
+<p>以 Llama2 為例，論文指出完整精度的 Llama2-7B 至少需要約 28 GB 記憶體，而 Llama2-70B 則需要約 280 GB。相較之下，一般智慧型手機或部分邊緣設備的記憶體容量明顯不足，無法獨立容納完整模型。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="模型記憶體"><table><thead><tr><th scope="col">Model</th><th scope="col">Full Precision</th><th scope="col">8-bit</th><th scope="col">4-bit</th><th scope="col">Edge Devices</th></tr></thead><tbody><tr><th scope="row">Llama2-7B</th><td>28GB</td><td>7GB</td><td>3.5GB</td><td>Smartphone(6-12GB)</td></tr><tr><th scope="row">Llama2-13B</th><td>52GB</td><td>13GB</td><td>6.5GB</td><td>Jetson Orin(8-16GB)</td></tr><tr><th scope="row">Llama2-70B</th><td>280GB</td><td>70GB</td><td>35GB</td><td>Jetson AGX(32-64GB)</td></tr></tbody></table></div>
+<h3>⚫ 現有方法的不足</h3>
+<p>針對邊緣設備資源不足的問題，既有研究主要採用兩種方法。</p>
+<p>模型量化（Model Quantization）： 透過降低模型參數的數值精度，減少記憶體需求。例如，將模型從原本的高精度表示轉換成 8-bit 或 4-bit。然而，量化可能造成模型準確度下降，而且超大型模型即使經過量化，仍可能超出設備容量。</p>
+<p>雲邊協作（Cloud–Edge Collaboration）： 將模型分割成兩個部分，分別部署在邊緣設備與雲端伺服器，利用雲端 GPU 分擔計算工作。然而，此方式仍然依賴邊緣與雲端之間的網路連線，當頻寬不足或傳輸延遲不穩定時，整體推論效能可能受到影響。</p>
+<h3>⚫ 研究動機</h3>
+<p>作者認為，現有方法過度著重單一設備或雲端與邊緣之間的垂直協作，較少充分利用不同邊緣設備之間的水平協作。</p>
+<p>隨著邊緣設備的運算能力持續提升，若能整合多台設備的記憶體與計算資源，就有機會在不依賴模型量化的情況下執行大型語言模型。</p>
+<p>因此，本研究提出 EdgeShard，透過協作式邊緣運算整合多台異質設備，並依照設備運算能力、記憶體及網路頻寬，動態決定模型的分割與部署策略，以提升大型語言模型的推論效率。</p>
+</section>
+<section><h2 id="section-3" tabindex="-1">研究目標</h2>
+<p>本研究的主要目標是建立一套適用於異質邊緣運算環境的大型語言模型協作推論框架，使資源有限的設備能共同執行計算需求龐大的 LLM。</p>
+<p>具體研究目標如下。</p>
+<h3>1.建立協作式 LLM 推論框架</h3>
+<p>提出 EdgeShard，整合分散於網路中的邊緣設備與雲端伺服器，使多台設備能共同執行同一個大型語言模型。</p>
+<h3>2.聯合最佳化設備選擇與模型分割</h3>
+<p>研究如何根據設備運算能力、記憶體容量及網路頻寬，決定參與推論的設備，以及各設備應負責的模型層數。</p>
+<h3>3.最小化推論延遲</h3>
+<p>針對循序推論（Sequential Inference），建立數學最佳化模型，並利用動態規劃演算法尋找總運算時間與通訊時間較低的模型分配策略。</p>
+<h3>4.最大化推論吞吐量</h3>
+<p>針對管線平行推論（Pipeline Parallel Inference），透過動態規劃降低最慢管線階段造成的效能瓶頸，提升單位時間內的 Token 產生量。</p>
+<h3>5.提升大型語言模型的部署彈性</h3>
+<p>透過整合多台設備的記憶體資源，使單一邊緣設備無法容納的大型語言模型，也能透過分散式部署完成推論。</p>
+</section>
+<section><h2 id="section-4" tabindex="-1">系統架構</h2>
+<figure class="figure"><a href="../assets/reports/20261115-edgeshard/p3-1.png" aria-label="放大檢視：Fig. 3. Framework of EdgeLLM"><img src="../assets/reports/20261115-edgeshard/p3-1.png" width="951" height="365" alt="Fig. 3. Framework of EdgeLLM" loading="lazy"></a></figure>
+<p>EdgeShard 的系統架構主要包含三個階段：</p>
+<h3>1.Profiling（效能測量）</h3>
+<p>在模型正式部署前，測量各個模型層的執行時間、記憶體需求、Activations 大小，以及不同設備之間的網路頻寬，作為後續排程的依據。</p>
+<h3>2.Scheduling Optimization（任務排程最佳化）</h3>
+<p>根據 Profiling 蒐集的資訊，使用動態規劃演算法決定哪些設備參與推論、模型應如何分割，以及各個模型部分應部署至哪台設備。</p>
+<h3>3.Collaborative Inference（協作推論）</h3>
+<p>完成模型部署後，各設備共同執行 LLM，主要包含兩種模式：</p>
+<p>Sequential Inference： 各設備依序處理模型層，主要目標是降低單次推論延遲。</p>
+<p>Pipeline Parallel Inference： 將工作分成多個 Micro-batches，使不同設備能同時處理不同批次，提高整體吞吐量。</p>
+<figure class="figure"><a href="../assets/reports/20261115-edgeshard/p3-2.png" aria-label="放大檢視：Fig. 4. Collaborative LLM inference"><img src="../assets/reports/20261115-edgeshard/p3-2.png" width="781" height="324" alt="Fig. 4. Collaborative LLM inference" loading="lazy"></a></figure>
+<p>此外，由於 LLM 採用自回歸生成（Autoregressive Generation），EdgeShard 讓各設備保存其負責模型層的 KV Cache，減少重複計算及跨設備快取傳輸。</p>
+<figure class="figure"><a href="../assets/reports/20261115-edgeshard/p4-1.png" aria-label="放大檢視：Prefill、Autoregressive Generation 與 KV Cache"><img src="../assets/reports/20261115-edgeshard/p4-1.png" width="607" height="445" alt="Prefill、Autoregressive Generation 與 KV Cache" loading="lazy"></a></figure>
+</section>
+<section><h2 id="section-5" tabindex="-1">研究方法與演算法</h2>
+<h3>1.延遲最佳化（Algorithm 1）</h3>
+<figure class="wide"><a href="../assets/reports/20261115-edgeshard/p4-2.png" aria-label="放大檢視：TABLE II — LIST OF NOTATIONS"><img src="../assets/reports/20261115-edgeshard/p4-2.png" width="715" height="431" alt="TABLE II — LIST OF NOTATIONS" loading="lazy"></a></figure>
+<p>Algorithm 1 的目標是最小化模型推論所需的運算時間與通訊時間。</p>
+<p>首先，作者根據模型層的中間輸出大小及設備間頻寬，計算通訊時間。</p>
+<div class="formula"><img src="../assets/reports/20261115-edgeshard/p4-3.png" width="370" height="108" alt="設備間的通訊時間" loading="lazy"></div>
+<p>其中 O(i−1) 為前一層的 Activations 大小，B(k,j) 為兩台設備之間的頻寬。</p>
+<p>接著，作者利用動態規劃計算模型層的最佳分配策略。</p>
+<div class="formula"><img src="../assets/reports/20261115-edgeshard/p4-4.png" width="415" height="113" alt="延遲最佳化的動態規劃遞迴式" loading="lazy"></div>
+<p>其中 DP(i,j) 代表 Layer i 分配到設備 j 時的最短累積執行時間。演算法透過比較不同設備的運算與通訊成本，並考慮記憶體限制及第一層必須部署於來源設備的隱私限制，找出延遲較低的模型分配策略。最後透過 Backtracking（回溯）還原設備與模型層的配置。</p>
+<h3>2.吞吐量最佳化（Algorithm 2）</h3>
+<p>Algorithm 2 的目標是最大化系統吞吐量，主要透過 Pipeline Parallelism 降低最慢管線階段的處理時間。</p>
+<div class="formula"><img src="../assets/reports/20261115-edgeshard/p4-5.png" width="292" height="90" alt="管線階段的延遲計算式" loading="lazy"></div>
+<p>由於管線平行處理允許不同微批次的運算與通訊工作重疊，因此使用 Max 取得兩者中較長的時間。</p>
+<p>作者定義 DP 狀態 g(i,S,k)，其中 i 代表模型層位置、S 代表已選設備集合、k 代表最後使用的設備。</p>
+<p>透過比較不同模型分割及設備組合的最大階段時間，選擇管線瓶頸較小的部署策略。</p>
+<h3>3.Pipeline Execution Optimization</h3>
+<p>由於 LLM 具有自回歸生成特性，下一個 Token 必須等待前一個 Token 完成，可能造成 Pipeline Bubbles（管線閒置）。</p>
+<p>因此，作者提出 EdgeShard-No-Bubbles，讓已完成前一輪生成的 Micro-batch 在符合依賴條件時，能立即進入下一輪 Token 生成，而不必等待其他批次全部完成。</p>
+<p>Bubbles 與 No-Bubbles 比較圖:</p>
+<figure class="figure"><a href="../assets/reports/20261115-edgeshard/p5-1.png" aria-label="放大檢視：Bubbles 與 No-Bubbles 比較圖"><img src="../assets/reports/20261115-edgeshard/p5-1.png" width="655" height="480" alt="Bubbles 與 No-Bubbles 比較圖" loading="lazy"></a></figure>
+<p>此方法能減少設備閒置時間，進一步提高吞吐量。</p>
+</section>
+<section><h2 id="section-6" tabindex="-1">實驗設計</h2>
+<p>作者使用 15 台異質運算設備建立實體測試環境。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="測試設備"><table><thead><tr><th scope="col">設備</th><th scope="col">數量</th><th scope="col">記憶體</th></tr></thead><tbody><tr><th scope="row">Jetson AGX Orin</th><td>12 台</td><td>32 GB</td></tr><tr><th scope="row">Jetson Orin NX</th><td>2 台</td><td>16 GB</td></tr><tr><th scope="row">RTX 3090 雲端伺服器</th><td>1 台</td><td>24 GB</td></tr></tbody></table></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="TABLE III — SPECIFICATIONS OF HETEROGENEOUS PHYSICAL DEVICES"><table><caption>TABLE III — SPECIFICATIONS OF HETEROGENEOUS PHYSICAL DEVICES</caption><thead><tr><th scope="col">Category</th><th scope="col">Device</th><th scope="col">Memory</th><th scope="col">AI Performance</th></tr></thead><tbody><tr><th scope="row">Edge Device</th><td>Jetson AGX Orin</td><td>32GB</td><td>3.33 TFLOPS</td></tr><tr><th scope="row">Edge Device</th><td>Jetson Orin NX</td><td>16GB</td><td>1.88 TFLOPS</td></tr><tr><th scope="row">Cloud Server</th><td>RTX 3090</td><td>24GB</td><td>36 TFLOPS</td></tr></tbody></table></div>
+<p>實驗使用 Llama2-7B、Llama2-13B 及 Llama2-70B，並以 WikiText-2 作為測試資料集，設定輸入長度為 32 Tokens、生成長度為 96 Tokens，採用完整精度推論。</p>
+<p>比較方法包含：</p>
+<p>1. Edge-Solo： 模型部署於單一邊緣設備。</p>
+<p>2. Cloud–Edge-Even： 模型平均分配至邊緣設備與雲端。</p>
+<p>3. Cloud–Edge-Opt： 最佳化模型在邊緣與雲端之間的分割比例。</p>
+<p>4. EdgeShard： 聯合選擇多台設備並最佳化模型分割。</p>
+<p>主要評估指標為推論延遲（Latency）及吞吐量（Throughput），並觀察設備記憶體不足（OOM）的情況。</p>
+</section>
+<section><h2 id="section-7" tabindex="-1">實驗結果與分析</h2>
+<h3>1.整體效能比較</h3>
+<p>作者首先比較不同方法在三種 Llama2 模型上的推論效能。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="TABLE IV — PERFORMANCE OF LLM INFERENCE (AVERAGE LATENCY: MILLISECONDS/TOKEN; THROUGHPUT: TOKENS/SECOND)"><table><caption>TABLE IV — PERFORMANCE OF LLM INFERENCE (AVERAGE LATENCY: MILLISECONDS/TOKEN; THROUGHPUT: TOKENS/SECOND)</caption><thead><tr><td></td><th scope="colgroup" colspan="2">Llama2-7B</th><th scope="colgroup" colspan="2">Llama2-13B</th><th scope="colgroup" colspan="2">Llama2-70B</th></tr><tr><th scope="col"></th><th scope="col">Latency</th><th scope="col">Throughput</th><th scope="col">Latency</th><th scope="col">Throughput</th><th scope="col">Latency</th><th scope="col">Throughput</th></tr></thead><tbody><tr><th scope="row">Edge-Solo</th><td>140.34</td><td>24.36</td><td>OOM</td><td>OOM</td><td>OOM</td><td>OOM</td></tr><tr><th scope="row">Cloud-Edge-Even</th><td>227.35</td><td>7.56</td><td>319.44</td><td>4.68</td><td>OOM</td><td>OOM</td></tr><tr><th scope="row">Cloud-Edge-Opt</th><td>140.34</td><td>24.36</td><td>243.45</td><td>4.74</td><td>OOM</td><td>OOM</td></tr><tr><th scope="row">EdgeShard</th><td>75.88</td><td>52.45</td><td>173.43</td><td>10.45</td><td>3086.43</td><td>1.25</td></tr></tbody></table></div>
+<p>以 Llama2-7B 為例，EdgeShard 的推論延遲由 Edge-Solo 的 140.34 ms/token 降低至 75.88 ms/token，約降低 45.9%。</p>
+<p>吞吐量則從 24.36 tokens/s 提升至 52.45 tokens/s，約為原本的 2.15 倍。</p>
+<p>此外，EdgeShard 能成功執行 Llama2-70B，而其他三種 Baseline 在該模型的測試中皆發生 OOM，顯示多設備協作能有效整合記憶體資源。</p>
+<h3>2.網路頻寬的影響</h3>
+<figure class="figure"><a href="../assets/reports/20261115-edgeshard/p6-2.png" aria-label="放大檢視：Fig. 7 及 Fig. 8. 頻寬對延遲與吞吐量的影響"><img src="../assets/reports/20261115-edgeshard/p6-2.png" width="971" height="586" alt="Fig. 7 及 Fig. 8. 頻寬對延遲與吞吐量的影響" loading="lazy"></a></figure>
+<p>根據 Fig. 7 與 Fig. 8，隨著網路頻寬增加，協作推論的延遲通常會下降、吞吐量則有所提升。當頻寬從 1 Mb/s 提升至 10 Mb/s 時，效能改善較明顯；但當頻寬進一步增加，改善幅度逐漸減少。</p>
+<p>主要原因是系統瓶頸由網路通訊逐漸轉移至設備運算能力。</p>
+<p>此外，當雲端頻寬充足時，EdgeShard 可能選擇與 Cloud–Edge-Opt 相近的部署策略，使兩者效能接近。</p>
+<h3>3.來源設備與 Profiling 的影響</h3>
+<figure class="figure"><a href="../assets/reports/20261115-edgeshard/p7-1.png" aria-label="放大檢視：Fig. 9. Impact of source node"><img src="../assets/reports/20261115-edgeshard/p7-1.png" width="683" height="639" alt="Fig. 9. Impact of source node" loading="lazy"></a></figure>
+<p>根據 Fig. 9，當來源設備從 AGX Orin 更換為運算能力較弱的 Orin NX 時 EdgeShard 的效能變化相對較小。原因是 EdgeShard 能透過其他設備分擔模型層，降低對單一來源設備的依賴。</p>
+<figure class="figure"><a href="../assets/reports/20261115-edgeshard/p7-2.png" aria-label="放大檢視：Fig. 10. 不同 profiling 方法的推論效能"><img src="../assets/reports/20261115-edgeshard/p7-2.png" width="661" height="368" alt="Fig. 10. 不同 profiling 方法的推論效能" loading="lazy"></a></figure>
+<p>而 Fig. 10 顯示，使用 Prefill、Generation 或平均執行時間進行 Profiling，所得到的推論效能差異不大。</p>
+<p>作者認為，這是因為不同設備的相對運算能力排序在兩個推論階段中沒有明顯改變。</p>
+<h3>4.Pipeline 執行策略的影響</h3>
+<figure class="figure"><a href="../assets/reports/20261115-edgeshard/p8-1.png" aria-label="放大檢視：Fig. 11. Impact of pipeline execution strategy"><img src="../assets/reports/20261115-edgeshard/p8-1.png" width="661" height="625" alt="Fig. 11. Impact of pipeline execution strategy" loading="lazy"></a></figure>
+<p>根據 Fig. 11，EdgeShard-No-Bubbles 的吞吐量高於 EdgeShard-Bubbles。</p>
+<p>實驗顯示，採用 No-Bubbles 後，EdgeShard 在 Llama2-7B 與 Llama2-13B 上的吞吐量分別增加約 6.96 tokens/s 與 5.21 tokens/s。這表示透過調整微批次的 Token 生成順序，可以減少設備閒置並提高管線利用率。</p>
+<p>綜合上述結果，EdgeShard 能根據異質設備的運算能力、記憶體及網路頻寬調整模型分割策略，在實驗環境中改善大型語言模型的推論效率。</p>
+</section>
+<section><h2 id="section-8" tabindex="-1">結論</h2>
+<p>本研究提出 EdgeShard，透過協作式邊緣運算整合多台異質設備的運算資源，解決單一邊緣設備難以執行大型語言模型的問題。</p>
+<p>作者利用動態規劃進行聯合設備選擇與模型分割，分別針對推論延遲及吞吐量進行最佳化，並透過 EdgeShard-No-Bubbles 改善管線閒置問題。</p>
+<p>實驗結果顯示，EdgeShard 在特定網路條件下能有效降低延遲、提高吞吐量，並支援 Llama2-70B 等大型模型的分散式部署。</p>
+<p>然而，本研究仍面臨不同設備間的資源共享誘因、Batch Size 最佳化，以及跨設備傳輸 Activations 可能造成的隱私風險等問題。</p>
+<p>整體而言，EdgeShard 的研究價值在於透過模型分割與異質運算資源的聯合最佳化，提升分散式 LLM 推論的可行性與效率，並為未來邊緣人工智慧系統的部署提供新的研究方向。</p>
+</section>
+</article>
+<footer class="report-footer"><a class="back-link" href="../index.html"><span aria-hidden="true">←</span> 返回首頁</a></footer>
+</div></div></main></body></html>
