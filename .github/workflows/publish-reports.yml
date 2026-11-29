@@ -1,0 +1,50 @@
+name: 匯入報告並發布網站
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安裝 PDF 檢查工具
+        run: python -m pip install -r scripts/requirements-uploads.txt
+      - name: 安裝 Word 轉換工具與中文字型
+        run: |
+          if find uploads -maxdepth 1 -type f -iname '*.docx' -print -quit | grep -q .; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-noto-cjk fonts-crosextra-carlito fonts-crosextra-caladea
+          fi
+      - name: 檢查匯入流程
+        run: python -m unittest discover -s scripts -p 'test_uploads.py' -v
+      - name: 建立網站
+        run: python scripts/build_uploads.py --output _site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
