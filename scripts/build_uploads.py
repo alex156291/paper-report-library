@@ -5,7 +5,6 @@ import html
 import json
 import re
 import shutil
-import subprocess
 import tempfile
 import unicodedata
 from datetime import datetime
@@ -24,23 +23,6 @@ def identify(path):
     key = match[1] + "_" + title
     report_id = "upload-" + match[1] + "-" + hashlib.sha256(key.encode()).hexdigest()[:16]
     return report_id, date, title
-
-
-def convert_docx(source, destination):
-    office = shutil.which("libreoffice") or shutil.which("soffice")
-    if not office:
-        raise RuntimeError("Word 轉換需要 LibreOffice；GitHub 工作流程會安裝。本機可改用 PDF。")
-    with tempfile.TemporaryDirectory() as tmp:
-        temporary = Path(tmp)
-        result = subprocess.run(
-            [office, "-env:UserInstallation=" + (temporary / "profile").as_uri(),
-             "--headless", "--convert-to", "pdf:writer_pdf_Export", "--outdir", tmp,
-             str(source.resolve())], capture_output=True, timeout=180,
-        )
-        converted = temporary / (source.stem + ".pdf")
-        if result.returncode or not converted.is_file():
-            raise RuntimeError(f"{source.name}：Word 轉 PDF 失敗，請檢查文件或另存 PDF 再上傳。")
-        shutil.copyfile(converted, destination)
 
 
 def validate_pdf(path):
@@ -106,13 +88,15 @@ def build(root, output):
             destination = stage / "documents" / (report_id + ".pdf")
             if source.suffix.lower() == ".pdf":
                 shutil.copyfile(source, destination)
+                pages = validate_pdf(destination)
+                rendered = report_page(title, date, report_id, pages, False)
+                display_title, subtitle = title, ""
             else:
-                convert_docx(source, destination)
-            pages = validate_pdf(destination)
+                from docx_article import convert
+                rendered, display_title, subtitle = convert(source, stage, report_id, title, date)
             page = "reports/" + report_id + ".html"
-            (stage / page).write_text(report_page(title, date, report_id, pages,
-                                      source.suffix.lower() == ".docx"), encoding="utf-8")
-            records.append(dict(id=report_id, title=title, subtitle="", short=title,
+            (stage / page).write_text(rendered, encoding="utf-8")
+            records.append(dict(id=report_id, title=display_title, subtitle=subtitle, short=title,
                                 date=date, tags=[], page=page))
         records.sort(key=lambda item: (item["date"], item["id"]), reverse=True)
         for report in records:

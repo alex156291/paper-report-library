@@ -2,11 +2,11 @@
 
 ## 每週更新：直接在 GitHub 上傳（新流程）
 
-之後不用開 Codex，也不需新增週次資料夾。舊 HTML 報告保留，新報告使用 PDF 閱讀頁。
+之後不用開 Codex，也不需新增週次資料夾。舊 HTML 報告保留；新 Word 報告轉成章節目錄與網頁正文，PDF 上傳則使用文件閱讀頁。
 
 ### 首次啟用（只做一次）
 
-1. 將本次新增的 `.github/workflows/publish-reports.yml`、`scripts/build_uploads.py`、`scripts/test_uploads.py`、`scripts/requirements-uploads.txt`、`uploads/README.md` 及規則說明同步到 GitHub 的 `main`。本機既有但尚未提交的報告若也要公開，須一併確認其首頁、索引、報告頁與圖片完整同步。
+1. 將 `.github/workflows/publish-reports.yml`、`scripts/build_uploads.py`、`scripts/docx_article.py`、`scripts/test_uploads.py`、`scripts/requirements-uploads.txt`、`uploads/README.md` 及規則說明同步到 GitHub 的 `main`。本機既有但尚未提交的報告若也要公開，須一併確認其首頁、索引、報告頁與圖片完整同步。
 2. 在儲存庫 **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。
 3. 到 **Actions → 匯入報告並發布網站 → Run workflow → main → Run workflow** 執行一次。若看不到工作流程，先確認步驟 1 已同步。
 4. 等建置及部署成功後，使用部署結果的網址檢查舊報告；接著先上傳一份報告，檢查文件版面及手機閱讀。失敗時點紅色工作查看原因。
@@ -19,13 +19,15 @@
 
 同名檔案覆寫即更新；同日期同標題只保留 PDF 或 Word 其中一份。不要刪除已處理文件，除非要將該報告從網站移除。完整規則見 [匯入說明](uploads/README.md)。不支援 `.doc`，請先另存 `.docx` 或 PDF。
 
-新報告使用檔名作為標題，沒有自動摘要及主題標籤；仍可按標題搜尋。Word 轉換可能因字型造成分頁差異，重要公式請核對，必要時改上傳 Word 自行匯出的 PDF。
+Word 自動套用既有米白閱讀版型，支援「論文名稱／出處／年份」基本資料表與「項目／內容」章節表；文字、粗體、圖片及圖片公式直接轉成 HTML。一般 Word 依標題樣式建立目錄；沒有標題時顯示「報告正文」。PDF 上傳仍以 PDF 閱讀器呈現。
+
+新流程不使用 AI，因此不會產生 AI 摘要或猜測標籤。原生 Word 公式與嵌入物件目前會停止建置並提示，請改成公式圖片或上傳 PDF。發布後仍須檢查圖表及公式。
 
 公開儲存庫中的來源 Word/PDF 也會公開。現有被忽略的 `每週論文/` 不會被自動上傳。
 
 ### 本機驗證新流程
 
-需 Python 3.12；含 DOCX 時另需將 LibreOffice 的執行檔加入 PATH。
+需 Python 3.12。Word 轉 HTML 使用 Mammoth 與 lxml，不需要 LibreOffice。
 
 ```powershell
 python -m pip install -r scripts/requirements-uploads.txt
@@ -35,7 +37,7 @@ python scripts/build_uploads.py --output _site
 
 直接開啟 `_site/index.html` 查看產物。重建時請指定另一個尚不存在的輸出路徑，例如 `--output ../report-preview-2`；程式不會自動刪除或覆寫既有輸出。舊預覽腳本預覽的是來源網站，不包含只在 `_site` 生成的新匯入頁面。
 
-GitHub 會安裝 LibreOffice 與中文字型，檢查 PDF 並建立發布產物；失敗不發布。GitHub 的建置結果不會自動寫回來源首頁，線上網站由 Actions 產物部署。此流程不使用 AI API。
+GitHub 會安裝轉換套件，檢查文件並建立發布產物；失敗不發布。GitHub 的建置結果不會自動寫回來源首頁，線上網站由 Actions 產物部署。此流程不使用 AI API。
 
 參考：[GitHub Pages 自訂工作流程](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)、[LibreOffice 命令列轉換](https://help.libreoffice.org/latest/en-US/text/shared/guide/start_parameters.html)。
 

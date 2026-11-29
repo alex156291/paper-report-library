@@ -90,7 +90,6 @@ class UploadTests(unittest.TestCase):
             build(self.root, self.output())
         self.assertFalse(self.output().exists())
 
-    @unittest.skipUnless(shutil.which('libreoffice') or shutil.which('soffice'), 'LibreOffice not installed')
     def test_real_docx_conversion(self):
         source = self.root / 'uploads/20261129_word.docx'
         with zipfile.ZipFile(source, 'w') as doc:
@@ -98,7 +97,11 @@ class UploadTests(unittest.TestCase):
             doc.writestr('_rels/.rels', '''<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>''')
             doc.writestr('word/document.xml', '''<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Report conversion test 中文測試</w:t></w:r></w:p></w:body></w:document>''')
         build(self.root, self.output())
-        self.assertEqual(len(list((self.output() / 'documents').glob('*.pdf'))), 1)
+        records = json.loads((self.output() / 'data/reports.public.json').read_text())
+        page = (self.output() / records[0]['page']).read_text(encoding='utf-8')
+        self.assertIn('Report conversion test 中文測試', page)
+        self.assertIn('章節目錄', page)
+        self.assertNotIn('<iframe', page)
 
 
 if __name__ == '__main__':

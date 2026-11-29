@@ -23,12 +23,6 @@ jobs:
           python-version: '3.12'
       - name: 安裝 PDF 檢查工具
         run: python -m pip install -r scripts/requirements-uploads.txt
-      - name: 安裝 Word 轉換工具與中文字型
-        run: |
-          if find uploads -maxdepth 1 -type f -iname '*.docx' -print -quit | grep -q .; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-noto-cjk fonts-crosextra-carlito fonts-crosextra-caladea
-          fi
       - name: 檢查匯入流程
         run: python -m unittest discover -s scripts -p 'test_uploads.py' -v
       - name: 建立網站
